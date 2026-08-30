@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="theme-color" content="#111827"/>
+  <title>ER Workload Intelligence Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#070b18; --panel:#0d1327; --panel2:#111a33; --text:#f8fafc; --muted:#93a4bd;
+      --pink:#ff2ca8; --violet:#7c3aed; --cyan:#00d4ff; --lime:#8bff5a; --orange:#ff9f1c;
+      --red:#ff3b5c; --yellow:#ffd447; --green:#29f39a; --blue:#4da3ff; --white:#f8fafc;
+      --border:rgba(255,255,255,.10); --glass:rgba(15,23,42,.72); --shadow:0 22px 60px rgba(0,0,0,.35);
+      --radius:22px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;font-family:Inter,"Noto Sans Thai","Segoe UI",Tahoma,sans-serif;color:var(--text);background:
+      radial-gradient(circle at 12% 8%,rgba(255,44,168,.20),transparent 28%),
+      radial-gradient(circle at 88% 14%,rgba(0,212,255,.18),transparent 30%),
+      radial-gradient(circle at 72% 88%,rgba(139,255,90,.10),transparent 28%),
+      linear-gradient(145deg,#060914,#0a1022 55%,#090d19);min-height:100vh;
+    }
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:
+      linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+      background-size:34px 34px;mask-image:linear-gradient(to bottom,rgba(0,0,0,.7),transparent 92%)}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+    .sidebar{
+      position:sticky;top:0;height:100vh;padding:24px 18px;border-right:1px solid var(--border);
+      background:rgba(4,7,18,.78);backdrop-filter:blur(18px);z-index:10
+    }
+    .brand{display:flex;gap:13px;align-items:center;padding:8px 8px 22px}
+    .brandmark{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;font-weight:900;font-size:20px;
+      background:linear-gradient(135deg,var(--pink),var(--violet) 50%,var(--cyan));box-shadow:0 0 35px rgba(255,44,168,.28)}
+    .brand h1{font-size:15px;margin:0;line-height:1.25}.brand small{display:block;color:var(--muted);margin-top:4px}
+    .nav{display:grid;gap:8px}
+    .navbtn{border:0;background:transparent;color:#c6d1e4;padding:12px 14px;border-radius:14px;text-align:left;display:flex;gap:11px;align-items:center;transition:.2s}
+    .navbtn:hover{background:rgba(255,255,255,.06);color:#fff;transform:translateX(2px)}
+    .navbtn.active{color:#fff;background:linear-gradient(90deg,rgba(255,44,168,.25),rgba(124,58,237,.18));border:1px solid rgba(255,44,168,.22)}
+    .navbtn[data-protected="true"],.auth-only{display:none}
+    .navico{width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.07)}
+    .sidebarfoot{position:absolute;left:18px;right:18px;bottom:18px;color:var(--muted);font-size:12px}
+    .main{min-width:0;padding:22px 28px 44px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:20px}
+    .title h2{font-size:clamp(24px,3vw,38px);margin:0;letter-spacing:-.7px}
+    .title p{color:var(--muted);margin:5px 0 0}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .chip{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid var(--border);border-radius:999px;background:rgba(255,255,255,.04);color:#cbd5e1;font-size:12px}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 14px currentColor}
+    .dot.live{background:var(--green)} .dot.off{background:var(--orange)}
+    .btn{border:1px solid var(--border);border-radius:13px;padding:10px 14px;color:#fff;background:rgba(255,255,255,.06);transition:.2s}
+    .btn:hover{transform:translateY(-1px);background:rgba(255,255,255,.10)}
+    .btn.primary{border:0;background:linear-gradient(135deg,var(--pink),var(--violet));box-shadow:0 10px 28px rgba(124,58,237,.25)}
+    .btn.cyan{border:0;background:linear-gradient(135deg,#00c6ff,#0874ff)}
+    .btn.danger{background:rgba(255,59,92,.12);border-color:rgba(255,59,92,.3);color:#ff94a7}
+    .btn.sm{padding:7px 10px;font-size:12px;border-radius:10px}
+    .section{display:none}.section.active{display:block;animation:fade .24s ease}
+    @keyframes fade{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}
+    .hero{
+      position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:28px;padding:26px;background:
+      linear-gradient(120deg,rgba(255,44,168,.18),rgba(124,58,237,.14) 45%,rgba(0,212,255,.13));
+      box-shadow:var(--shadow);margin-bottom:18px
+    }
+    .hero:after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;right:-90px;top:-120px;background:linear-gradient(135deg,var(--cyan),var(--pink));filter:blur(70px);opacity:.28}
+    .herohead{display:flex;justify-content:space-between;gap:18px;position:relative;z-index:1}
+    .hero h3{font-size:24px;margin:0 0 8px}.hero p{max-width:760px;color:#c3d0e6;margin:0;line-height:1.65}
+    .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#82eaff;font-weight:800;margin-bottom:8px}
+    .filters{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 1fr auto;gap:10px;margin-top:20px;position:relative;z-index:1}
+    .field{display:grid;gap:6px}.field label{font-size:11px;color:#9fb0c7}
+    .control{width:100%;border:1px solid var(--border);border-radius:12px;background:rgba(5,10,25,.72);color:#fff;padding:10px 12px;outline:0}
+    .control:focus{border-color:rgba(0,212,255,.6);box-shadow:0 0 0 3px rgba(0,212,255,.08)}
+    select.control option{background:#0b1020}
+    .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+    .kpi-summary-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 2px 4px;flex-wrap:wrap}
+    .kpi-summary-head h3{font-size:17px;margin:0}.kpi-summary-head span{color:var(--muted);font-size:12px}
+    .kpi{position:relative;overflow:hidden;padding:16px;border-radius:20px;border:1px solid var(--border);background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.025));min-height:118px}
+    .kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,var(--cyan))}
+    .kpi .label{font-size:12px;color:#a9b6ca}.kpi .value{font-size:26px;font-weight:900;margin:8px 0 3px;letter-spacing:-.4px}.kpi .sub{font-size:11px;color:#8191aa}
+    .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+    .card{border:1px solid var(--border);border-radius:var(--radius);background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(0,0,0,.18);padding:18px;min-width:0}
+    .card h4{margin:0;font-size:15px}.cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px}.cardhead p{margin:4px 0 0;color:var(--muted);font-size:11px}
+    .span12{grid-column:span 12}.span8{grid-column:span 8}.span7{grid-column:span 7}.span6{grid-column:span 6}.span5{grid-column:span 5}.span4{grid-column:span 4}
+    .chartbox{height:320px;position:relative}.chartbox.sm{height:260px}
+    .insights{display:grid;gap:10px}
+    .insight{display:flex;gap:12px;padding:12px;border:1px solid var(--border);border-radius:15px;background:rgba(255,255,255,.035)}
+    .insight .badge{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.07);flex:0 0 auto}
+    .insight b{display:block;font-size:13px}.insight span{font-size:11px;color:var(--muted);line-height:1.5}
+    .legendline{display:flex;gap:8px;flex-wrap:wrap}
+    .pill{font-size:11px;padding:5px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--border)}
+    .pill.critical{background:rgba(255,59,92,.14);color:#ff9dad}.pill.high{background:rgba(255,212,71,.12);color:#ffe485}.pill.ok{background:rgba(41,243,154,.12);color:#7dffc0}.pill.low{background:rgba(77,163,255,.12);color:#8fc3ff}
+    .tablewrap{overflow:auto;border-radius:16px;border:1px solid var(--border)}
+    table{width:100%;border-collapse:collapse;min-width:1120px;background:rgba(3,7,18,.3)}
+    th,td{padding:11px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);font-size:12px;white-space:nowrap}
+    th{position:sticky;top:0;background:#121b32;color:#b9c6d8;z-index:2;font-size:11px;text-transform:none}
+    tr:hover td{background:rgba(255,255,255,.025)}
+    .num{text-align:right;font-variant-numeric:tabular-nums}.center{text-align:center}
+    .work{font-weight:800}.work.crit{color:#ff6d86}.work.hi{color:#ffdf69}.work.ok{color:#70ffc1}.work.lo{color:#73b6ff}
+    .triage-dots{display:flex;gap:5px}.triage-dot{width:10px;height:10px;border-radius:50%}
+    .empty{display:grid;place-items:center;text-align:center;min-height:210px;color:var(--muted);padding:28px}
+    .empty b{color:#d9e2ef;display:block;margin-bottom:4px}
+    .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px;flex-wrap:wrap}
+    .search{max-width:340px}
+    .daypicker{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:13px;padding:12px;border:1px solid var(--border);border-radius:15px;background:rgba(255,255,255,.025)}
+    .daypicker .field{min-width:190px}.daypicker .status{color:var(--muted);font-size:11px;margin-left:auto;padding:9px 2px}
+    .dateinputrow{display:grid;grid-template-columns:1fr auto;gap:8px}
+    .statusbox{padding:12px 14px;border-radius:14px;border:1px solid var(--border);font-size:12px}
+    .statusbox.warn{background:rgba(255,159,28,.09);border-color:rgba(255,159,28,.24);color:#ffd39c}
+    .modalback{position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(7px);display:none;place-items:center;padding:18px;z-index:100}
+    .modalback.show{display:grid}
+    .modal{width:min(760px,100%);max-height:92vh;overflow:auto;border-radius:24px;border:1px solid rgba(255,255,255,.14);background:#0c1327;box-shadow:0 28px 90px rgba(0,0,0,.55);padding:22px}
+    .modal.small{width:min(430px,100%)}.modal h3{margin:0 0 4px}.modal p{margin:0 0 18px;color:var(--muted);font-size:12px}
+    .formgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.formgrid .wide{grid-column:span 2}.formgrid .full{grid-column:1/-1}
+    .modalfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+    .closex{float:right;background:transparent;border:0;color:#9caac0;font-size:22px}
+    .locked{filter:blur(1.5px);opacity:.5;pointer-events:none}
+    .loginwall{padding:42px 20px;text-align:center;border:1px dashed rgba(255,255,255,.16);border-radius:20px;background:rgba(255,255,255,.025)}
+    .loginwall .lock{font-size:38px;margin-bottom:8px}
+    .toastbox{position:fixed;right:18px;bottom:18px;z-index:200;display:grid;gap:9px}
+    .toast{min-width:270px;max-width:390px;padding:13px 15px;border:1px solid var(--border);border-radius:14px;background:#111a30;box-shadow:var(--shadow);font-size:12px;animation:fade .2s}
+    .toast.ok{border-color:rgba(41,243,154,.34)}.toast.err{border-color:rgba(255,59,92,.4)}
+    .heatmap{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+    .heatcell{aspect-ratio:1.7;border-radius:10px;padding:7px;border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10px}
+    .heatcell strong{font-size:11px}
+    .securitynote{display:flex;gap:10px;align-items:flex-start;padding:13px;border-radius:15px;background:rgba(255,159,28,.08);border:1px solid rgba(255,159,28,.22);color:#ffdda6;font-size:12px}
+    @media (max-width:1250px){.kpis{grid-template-columns:repeat(3,1fr)}.span8,.span7,.span6,.span5,.span4{grid-column:span 6}.filters{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:820px){
+      .app{grid-template-columns:1fr}.sidebar{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;padding:8px;border-right:0;border-top:1px solid var(--border);z-index:30}
+      .brand,.sidebarfoot{display:none}.nav{grid-template-columns:repeat(5,1fr);gap:4px}.navbtn{justify-content:center;padding:9px 4px;font-size:0}.navico{font-size:14px}.main{padding:18px 14px 88px}
+      .topbar{align-items:flex-start}.title p{font-size:12px}.actions .chip:nth-child(2){display:none}.kpis{grid-template-columns:repeat(2,1fr)}.span8,.span7,.span6,.span5,.span4{grid-column:span 12}
+      .filters{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr 1fr}.herohead{display:block}.hero{padding:18px}.chartbox{height:280px}
+    }
+    @media print{body{background:#fff;color:#111}.sidebar,.actions,.filters,.btn,.toolbar{display:none!important}.app{display:block}.main{padding:0}.card,.hero,.kpi{box-shadow:none;background:#fff;color:#111;border-color:#ddd}.muted,.cardhead p,.hero p,.title p{color:#555!important}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="brandmark">ER</div><div><h1>Workload Intelligence</h1><small>Emergency Department</small></div></div>
+    <nav class="nav">
+      <button class="navbtn active" data-section="dashboard"><span class="navico">◈</span>Dashboard</button>
+      <button class="navbtn" data-section="analytics"><span class="navico">⌁</span>Analytics</button>
+      <button class="navbtn" data-section="daily"><span class="navico">▤</span>ข้อมูลรายวัน</button>
+      <button class="navbtn" data-section="staff" data-protected="true"><span class="navico">♟</span>รายชื่อบุคลากร</button>
+      <button class="navbtn" data-section="admin" data-protected="true" data-admin-only="true"><span class="navico">⚙</span>Admin</button>
+    </nav>
+    <div class="sidebarfoot">ER Workload System<br><span id="sideMode">กำลังเชื่อมต่อ…</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="title"><div class="eyebrow">ER • SMART WORKFORCE</div><h2 id="pageTitle">Dashboard ภาระงานห้องฉุกเฉิน</h2><p id="orgName">โรงพยาบาลหนองวัวซอ • งานอุบัติเหตุและฉุกเฉิน</p></div>
+      <div class="actions">
+        <span class="chip"><span class="dot" id="connDot"></span><span id="connText">กำลังโหลด</span></span>
+        <span class="chip">อัปเดต <span id="updatedAt">–</span></span>
+        <button class="btn" id="refreshBtn">↻ รีเฟรช</button>
+        <button class="btn cyan" id="quickAddRecord">＋ เพิ่มข้อมูล</button>
+        <button class="btn primary" id="authBtn">เข้าสู่ระบบ</button>
+      </div>
+    </header>
+
+    <section class="section active" id="sec-dashboard">
+      <div class="hero">
+        <div class="herohead">
+          <div><div class="eyebrow">EXECUTIVE OVERVIEW</div><h3>เห็นภาระงาน 4 กลุ่มในภาพเดียว</h3>
+            <p>ติดตามความสมดุลระหว่างจำนวนผู้ป่วย ความรุนแรงตาม Triage กำลังคน และ Productivity ของพยาบาล, EMS/เวชกิจฉุกเฉิน, ผู้ช่วยเหลือคนไข้ และพนักงานเปล เพื่อใช้ตัดสินใจจัดเวรและบริหารความเสี่ยงเชิงรุก</p></div>
+          <div class="legendline"><span class="pill low">ต่ำ &lt;80%</span><span class="pill ok">เหมาะสม 80–100%</span><span class="pill high">สูง 100–120%</span><span class="pill critical">วิกฤต &gt;120%</span></div>
+        </div>
+        <div class="filters">
+          <div class="field"><label>วันที่เริ่มต้น</label><input class="control" type="date" id="filterStart"></div>
+          <div class="field"><label>วันที่สิ้นสุด</label><input class="control" type="date" id="filterEnd"></div>
+          <div class="field"><label>เวร</label><select class="control" id="filterShift"><option>ทั้งหมด</option><option>รวมวัน</option><option>เช้า</option><option>บ่าย</option><option>ดึก</option></select></div>
+          <div class="field"><label>สถานะภาระงาน</label><select class="control" id="filterStatus"><option>ทั้งหมด</option><option>วิกฤต</option><option>สูง</option><option>เหมาะสม</option><option>ต่ำ</option><option>ข้อมูลไม่ครบ</option></select></div>
+          <div class="field"><label>&nbsp;</label><button class="btn cyan" id="applyFilters">ใช้ตัวกรอง</button></div>
+        </div>
+      </div>
+
+      <div class="kpi-summary-head"><h3>ค่าภาระงานแยกตามกลุ่ม</h3><span id="kpiPeriod">กำลังโหลดข้อมูล…</span></div>
+      <div class="kpis" id="kpiGrid"></div>
+
+      <div class="grid">
+        <article class="card span8"><div class="cardhead"><div><h4>แนวโน้ม Productivity รายวัน</h4><p>เปรียบเทียบ 4 กลุ่มวิชาชีพและค่าเฉลี่ยรวม</p></div><span class="pill" id="trendCount">–</span></div><div class="chartbox"><canvas id="trendChart"></canvas></div></article>
+        <article class="card span4"><div class="cardhead"><div><h4>ค่าเฉลี่ยแยกกลุ่ม</h4><p>ค่าเฉลี่ยภาระงานในช่วงที่เลือก</p></div></div><div class="chartbox"><canvas id="roleChart"></canvas></div></article>
+
+        <article class="card span4"><div class="cardhead"><div><h4>ระดับความเสี่ยง</h4><p>สัดส่วนวันตามเกณฑ์ภาระงานรวม</p></div></div><div class="chartbox sm"><canvas id="statusChart"></canvas></div></article>
+        <article class="card span4"><div class="cardhead"><div><h4>Triage Mix</h4><p>แดง • ชมพู • เหลือง • เขียว • ขาว • ดำ</p></div></div><div id="triageArea" class="chartbox sm"><canvas id="triageChart"></canvas></div></article>
+        <article class="card span4"><div class="cardhead"><div><h4>Smart Insights</h4><p>ข้อสังเกตอัตโนมัติจากข้อมูลช่วงที่เลือก</p></div></div><div class="insights" id="insightList"></div></article>
+
+        <article class="card span12"><div class="cardhead"><div><h4>Heatmap ภาระงานรวม</h4><p>เข้มขึ้นเมื่อภาระงานสูงขึ้น • คลิกวันเพื่อดูในตาราง</p></div></div><div class="heatmap" id="heatmap"></div></article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-analytics">
+      <div class="grid">
+        <article class="card span12"><div class="cardhead"><div><h4>Workforce vs Workload</h4><p>จำนวนบุคลากรเทียบกับ Productivity — จะแสดงเมื่อเริ่มบันทึกจำนวนเจ้าหน้าที่รายวัน</p></div></div><div id="capacityArea" class="chartbox"><canvas id="capacityChart"></canvas></div></article>
+        <article class="card span6"><div class="cardhead"><div><h4>ผู้ป่วยรายวัน</h4><p>จำนวนผู้ป่วยทั้งหมดในช่วงเวลาที่เลือก</p></div></div><div id="patientArea" class="chartbox"><canvas id="patientChart"></canvas></div></article>
+        <article class="card span6"><div class="cardhead"><div><h4>คุณภาพข้อมูล</h4><p>ตรวจความครบถ้วนและความสอดคล้องของข้อมูล</p></div></div><div class="insights" id="qualityList"></div></article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-daily">
+      <article class="card">
+        <div class="toolbar"><div><h4 style="margin:0">ข้อมูลภาระงานรายวัน</h4><div style="color:var(--muted);font-size:11px;margin-top:4px">ค้นหา • กรอง • ส่งออก CSV • เพิ่ม/แก้ไขเมื่อ Login</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="control search" id="tableSearch" placeholder="ค้นหาวันที่ / เวร / สถานะ"><button class="btn" id="exportCsv">⇩ CSV</button><button class="btn primary" id="addRecordBtn">＋ เพิ่มข้อมูล</button></div>
+        </div>
+        <div class="daypicker">
+          <button class="btn sm" id="previousDay" title="วันก่อนหน้า">← วันก่อนหน้า</button>
+          <div class="field"><label>เลือกดูข้อมูลวันที่</label><input class="control" type="date" id="dailyDatePicker"></div>
+          <button class="btn sm" id="nextDay" title="วันถัดไป">วันถัดไป →</button>
+          <button class="btn sm cyan" id="todayDay">วันนี้</button>
+          <button class="btn sm" id="allDays">ดูทุกวัน</button>
+          <span class="status" id="dailyDateStatus">กำลังแสดงข้อมูลทุกวัน</span>
+        </div>
+        <div class="tablewrap"><table id="dailyTable"><thead></thead><tbody></tbody></table></div>
+      </article>
+    </section>
+
+    <section class="section" id="sec-staff">
+      <div id="staffLocked" class="loginwall"><div class="lock">🔐</div><h3>ข้อมูลรายชื่อถูกป้องกัน</h3><p style="color:var(--muted)">กรุณาเข้าสู่ระบบก่อนดูหรือแก้ไขรายชื่อบุคลากร</p><button class="btn primary" onclick="openLogin()">เข้าสู่ระบบ</button></div>
+      <div id="staffContent" style="display:none">
+        <article class="card"><div class="toolbar"><div><h4 style="margin:0">ทะเบียนบุคลากร ER</h4><div style="color:var(--muted);font-size:11px;margin-top:4px">ข้อมูลส่วนบุคคลไม่ถูกส่งออกใน Public Dashboard API</div></div><button class="btn primary" id="addStaffBtn" data-admin-action="true">＋ เพิ่มรายชื่อ</button></div>
+          <div class="tablewrap"><table id="staffTable"><thead><tr><th>Staff ID</th><th>ชื่อ-สกุล</th><th>กลุ่ม</th><th>ตำแหน่ง</th><th>เวรหลัก</th><th>สถานะ</th><th>หมายเหตุ</th><th>จัดการ</th></tr></thead><tbody></tbody></table></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-admin">
+      <div id="adminLocked" class="loginwall"><div class="lock">🛡️</div><h3>Admin Console</h3><p style="color:var(--muted)">กรุณาเข้าสู่ระบบเพื่อดูสถานะระบบและ Audit Log</p><button class="btn primary" onclick="openLogin()">เข้าสู่ระบบ</button></div>
+      <div id="adminContent" style="display:none">
+        <div class="grid">
+          <article class="card span6"><div class="cardhead"><div><h4>System Connection</h4><p>สถานะ API และแหล่งข้อมูล</p></div></div>
+            <div class="insights" id="systemInfo"></div><div style="margin-top:12px"><button class="btn cyan" id="testConnection">ทดสอบการเชื่อมต่อ</button></div>
+          </article>
+          <article class="card span6"><div class="cardhead"><div><h4>Security</h4><p>แนวทางการใช้งานบัญชีผู้ดูแล</p></div></div>
+            <div class="securitynote"><span>⚠</span><div><b>ควรเปลี่ยนรหัสผ่านเริ่มต้น</b><br>แก้ไข Password ของบัญชี admin ในชีต USERS หลังติดตั้ง และจำกัดสิทธิ์การเข้าถึง Google Sheet เฉพาะผู้เกี่ยวข้อง</div></div>
+          </article>
+          <article class="card span12"><div class="cardhead"><div><h4>Audit Log</h4><p>ประวัติ Login และการเปลี่ยนแปลงข้อมูลล่าสุด</p></div><button class="btn sm" id="reloadAudit">รีเฟรช Log</button></div>
+            <div class="tablewrap"><table id="auditTable"><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>Action</th><th>Entity</th><th>ID</th><th>ผล</th><th>รายละเอียด</th><th>Client</th></tr></thead><tbody></tbody></table></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- LOGIN -->
+<div class="modalback" id="loginModal"><div class="modal small"><button class="closex" onclick="closeModal('loginModal')">×</button><h3>เข้าสู่ระบบ</h3><p>สำหรับดูรายชื่อบุคลากรและจัดการข้อมูล</p>
+  <div class="field"><label>Username</label><input class="control" id="loginUser" autocomplete="username"></div>
+  <div class="field" style="margin-top:12px"><label>Password</label><input class="control" type="password" id="loginPass" autocomplete="current-password"></div>
+  <div class="modalfoot"><button class="btn" onclick="closeModal('loginModal')">ยกเลิก</button><button class="btn primary" id="loginSubmit">เข้าสู่ระบบ</button></div>
+</div></div>
+
+<!-- RECORD -->
+<div class="modalback" id="recordModal"><div class="modal"><button class="closex" onclick="closeModal('recordModal')">×</button><h3 id="recordModalTitle">เพิ่มข้อมูลรายวัน</h3><p>กรอกเท่าที่มี ระบบคำนวณภาระงานรวมและตรวจความครบถ้วนให้โดยอัตโนมัติ</p>
+  <input type="hidden" id="rId">
+  <div class="formgrid">
+    <div class="field"><label>วันที่ *</label><div class="dateinputrow"><input class="control" type="date" id="rDate" required><button class="btn sm" type="button" id="rDateToday">วันนี้</button></div></div>
+    <div class="field"><label>เวร *</label><select class="control" id="rShift"><option>รวมวัน</option><option>เช้า</option><option>บ่าย</option><option>ดึก</option></select></div>
+    <div class="field wide"><label>จำนวนผู้ป่วยทั้งหมด</label><input class="control" type="number" min="0" id="rTotal"></div>
+    <div class="field"><label>แดง</label><input class="control" type="number" min="0" id="rRed"></div><div class="field"><label>ชมพู</label><input class="control" type="number" min="0" id="rPink"></div><div class="field"><label>เหลือง</label><input class="control" type="number" min="0" id="rYellow"></div><div class="field"><label>เขียว</label><input class="control" type="number" min="0" id="rGreen"></div>
+    <div class="field"><label>ขาว</label><input class="control" type="number" min="0" id="rWhite"></div><div class="field"><label>ดำ</label><input class="control" type="number" min="0" id="rBlack"></div>
+    <div class="field"><label>จำนวนพยาบาล</label><input class="control" type="number" min="0" step=".01" id="rRnCount"></div><div class="field"><label>จำนวน EMS</label><input class="control" type="number" min="0" step=".01" id="rEmsCount"></div>
+    <div class="field"><label>จำนวนผู้ช่วยฯ</label><input class="control" type="number" min="0" step=".01" id="rAideCount"></div><div class="field"><label>จำนวนพนักงานเปล</label><input class="control" type="number" min="0" step=".01" id="rPorterCount"></div>
+    <div class="field"><label>ภาระงาน RN (%)</label><input class="control" type="number" min="0" step=".01" id="rRnW"></div><div class="field"><label>ภาระงาน EMS (%)</label><input class="control" type="number" min="0" step=".01" id="rEmsW"></div>
+    <div class="field"><label>ภาระงานผู้ช่วยฯ (%)</label><input class="control" type="number" min="0" step=".01" id="rAideW"></div><div class="field"><label>ภาระงานพนักงานเปล (%)</label><input class="control" type="number" min="0" step=".01" id="rPorterW"></div>
+    <div class="field full"><label>หมายเหตุ</label><textarea class="control" id="rNote" rows="3"></textarea></div>
+  </div>
+  <div class="modalfoot"><button class="btn" onclick="closeModal('recordModal')">ยกเลิก</button><button class="btn primary" id="saveRecordBtn">บันทึก</button></div>
+</div></div>
+
+<!-- STAFF -->
+<div class="modalback" id="staffModal"><div class="modal small"><button class="closex" onclick="closeModal('staffModal')">×</button><h3>ข้อมูลบุคลากร</h3><p>ข้อมูลนี้จะแสดงเฉพาะหลัง Login</p>
+  <input type="hidden" id="sId">
+  <div class="field"><label>ชื่อ-สกุล *</label><input class="control" id="sName"></div>
+  <div class="field" style="margin-top:10px"><label>กลุ่ม</label><select class="control" id="sRole"><option>พยาบาล</option><option>EMS/เวชกิจฉุกเฉิน</option><option>ผู้ช่วยเหลือคนไข้</option><option>พนักงานเปล</option></select></div>
+  <div class="field" style="margin-top:10px"><label>ตำแหน่ง</label><input class="control" id="sPosition"></div>
+  <div class="field" style="margin-top:10px"><label>เวรหลัก</label><select class="control" id="sShift"><option>รวมวัน</option><option>เช้า</option><option>บ่าย</option><option>ดึก</option></select></div>
+  <div class="field" style="margin-top:10px"><label>สถานะ</label><select class="control" id="sActive"><option>ใช้งาน</option><option>ไม่ใช้งาน</option></select></div>
+  <div class="field" style="margin-top:10px"><label>หมายเหตุ</label><input class="control" id="sNote"></div>
+  <div class="modalfoot"><button class="btn" onclick="closeModal('staffModal')">ยกเลิก</button><button class="btn primary" id="saveStaffBtn">บันทึก</button></div>
+</div></div>
+
+<div class="toastbox" id="toastBox"></div>
+<iframe name="gasPostFrame" id="gasPostFrame" style="display:none"></iframe>
+<form id="gasPostForm" target="gasPostFrame" method="post" style="display:none">
+  <input type="hidden" name="payload" id="gasPostPayload">
+</form>
+
+<script>
+const CONFIG = {
+  // ใช้เมื่อเปิดไฟล์นี้แบบ standalone เท่านั้น; เมื่อเปิดจาก GAS ระบบเติม APP_GAS_URL ให้อัตโนมัติ
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbyV_5JQ5aqrtdG1Vr7YDxAKMNh-Mczww-he0KzIWkGtR0mIFUAiaeT8Oeft9Z5Kmle8/exec',
+  APP_GAS_URL: '<?= gasUrl ?>',
+  AUTO_REFRESH_SEC: 60
+};
+
+const DEMO_DATA = [{"recordId":"WL-20260601-ALL","date":"2026-06-01","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":117.5,"emsWorkload":107.5,"aideWorkload":109,"porterWorkload":140.63,"overallWorkload":118.6575,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260602-ALL","date":"2026-06-02","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":87.2,"emsWorkload":107.5,"aideWorkload":124.43,"porterWorkload":143.44,"overallWorkload":115.6425,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260603-ALL","date":"2026-06-03","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":109,"emsWorkload":38.75,"aideWorkload":106.57,"porterWorkload":122.19,"overallWorkload":94.1275,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260604-ALL","date":"2026-06-04","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":97,"emsWorkload":150,"aideWorkload":123.71,"porterWorkload":173.9,"overallWorkload":136.1525,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260605-ALL","date":"2026-06-05","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":89,"emsWorkload":97.5,"aideWorkload":80,"porterWorkload":130.94,"overallWorkload":99.36,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260606-ALL","date":"2026-06-06","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":147,"emsWorkload":105,"aideWorkload":161.71,"porterWorkload":148.28,"overallWorkload":140.4975,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260607-ALL","date":"2026-06-07","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":120,"emsWorkload":127.5,"aideWorkload":133.71,"porterWorkload":143.44,"overallWorkload":131.1625,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260608-ALL","date":"2026-06-08","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":104,"emsWorkload":127.5,"aideWorkload":130.14,"porterWorkload":61.09,"overallWorkload":105.6825,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260609-ALL","date":"2026-06-09","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":108,"emsWorkload":150,"aideWorkload":81.14,"porterWorkload":148.89,"overallWorkload":122.0075,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260610-ALL","date":"2026-06-10","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":125,"emsWorkload":141.25,"aideWorkload":112.71,"porterWorkload":148.13,"overallWorkload":131.7725,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260611-ALL","date":"2026-06-11","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":82,"emsWorkload":116.25,"aideWorkload":86.86,"porterWorkload":127.19,"overallWorkload":103.075,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260612-ALL","date":"2026-06-12","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":100,"emsWorkload":88.75,"aideWorkload":135.43,"porterWorkload":145.63,"overallWorkload":117.4525,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260613-ALL","date":"2026-06-13","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":145,"emsWorkload":75,"aideWorkload":135.14,"porterWorkload":156.56,"overallWorkload":127.925,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260614-ALL","date":"2026-06-14","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":113.1,"emsWorkload":76.25,"aideWorkload":179.38,"porterWorkload":152.29,"overallWorkload":130.255,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260615-ALL","date":"2026-06-15","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":116,"emsWorkload":123.75,"aideWorkload":139.14,"porterWorkload":159.69,"overallWorkload":134.645,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260616-ALL","date":"2026-06-16","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":84,"emsWorkload":101.25,"aideWorkload":144.43,"porterWorkload":142.81,"overallWorkload":118.1225,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260617-ALL","date":"2026-06-17","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":89,"emsWorkload":157.81,"aideWorkload":86,"porterWorkload":139,"overallWorkload":117.9525,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260618-ALL","date":"2026-06-18","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":89,"emsWorkload":100,"aideWorkload":109.29,"porterWorkload":145.31,"overallWorkload":110.9,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260619-ALL","date":"2026-06-19","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":98,"emsWorkload":162.5,"aideWorkload":108.57,"porterWorkload":182.1,"overallWorkload":137.7925,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260620-ALL","date":"2026-06-20","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":146,"emsWorkload":101.56,"aideWorkload":146.4,"porterWorkload":119.69,"overallWorkload":128.4125,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260621-ALL","date":"2026-06-21","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":106,"emsWorkload":150,"aideWorkload":117.43,"porterWorkload":163.75,"overallWorkload":134.295,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260622-ALL","date":"2026-06-22","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":106,"emsWorkload":113,"aideWorkload":186.43,"porterWorkload":142.19,"overallWorkload":136.905,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260623-ALL","date":"2026-06-23","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":105,"emsWorkload":173.75,"aideWorkload":91.14,"porterWorkload":149.06,"overallWorkload":129.7375,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260624-ALL","date":"2026-06-24","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":104,"emsWorkload":150,"aideWorkload":129.43,"porterWorkload":117.03,"overallWorkload":125.115,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260625-ALL","date":"2026-06-25","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":122,"emsWorkload":126,"aideWorkload":126.25,"porterWorkload":169.84,"overallWorkload":136.0225,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260626-ALL","date":"2026-06-26","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":119,"emsWorkload":204.69,"aideWorkload":204.69,"porterWorkload":157,"overallWorkload":171.345,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260627-ALL","date":"2026-06-27","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":86,"emsWorkload":75,"aideWorkload":99.29,"porterWorkload":108,"overallWorkload":92.0725,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260628-ALL","date":"2026-06-28","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":84,"emsWorkload":26.25,"aideWorkload":153.7,"porterWorkload":96.88,"overallWorkload":90.2075,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260629-ALL","date":"2026-06-29","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":110,"emsWorkload":112.5,"aideWorkload":121.14,"porterWorkload":128.5,"overallWorkload":118.035,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260630-ALL","date":"2026-06-30","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":105,"emsWorkload":202.5,"aideWorkload":151,"porterWorkload":167.5,"overallWorkload":156.5,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260701-ALL","date":"2026-07-01","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":137,"emsWorkload":138.75,"aideWorkload":165.14,"porterWorkload":165.14,"overallWorkload":151.5075,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260702-ALL","date":"2026-07-02","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":125,"emsWorkload":137.5,"aideWorkload":158,"porterWorkload":158,"overallWorkload":144.625,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260703-ALL","date":"2026-07-03","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":114,"emsWorkload":76.25,"aideWorkload":116.14,"porterWorkload":116.14,"overallWorkload":105.6325,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260704-ALL","date":"2026-07-04","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":133,"emsWorkload":75,"aideWorkload":138.43,"porterWorkload":138.43,"overallWorkload":121.215,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260705-ALL","date":"2026-07-05","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":123,"emsWorkload":140.63,"aideWorkload":129.86,"porterWorkload":129.86,"overallWorkload":130.8375,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260706-ALL","date":"2026-07-06","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":136,"emsWorkload":162.5,"aideWorkload":218,"porterWorkload":218,"overallWorkload":183.625,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260707-ALL","date":"2026-07-07","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":110,"emsWorkload":112.5,"aideWorkload":113,"porterWorkload":113,"overallWorkload":112.125,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260708-ALL","date":"2026-07-08","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":117,"emsWorkload":88.75,"aideWorkload":123.86,"porterWorkload":123.86,"overallWorkload":113.3675,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260709-ALL","date":"2026-07-09","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":86,"emsWorkload":37.5,"aideWorkload":173.14,"porterWorkload":173.14,"overallWorkload":117.445,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260710-ALL","date":"2026-07-10","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":129,"emsWorkload":136.25,"aideWorkload":173.14,"porterWorkload":173.14,"overallWorkload":152.8825,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260711-ALL","date":"2026-07-11","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":107,"emsWorkload":152.5,"aideWorkload":171.14,"porterWorkload":171.14,"overallWorkload":150.445,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260712-ALL","date":"2026-07-12","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":122,"emsWorkload":125,"aideWorkload":135.71,"porterWorkload":135.71,"overallWorkload":129.605,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260713-ALL","date":"2026-07-13","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":125,"emsWorkload":112.5,"aideWorkload":188.29,"porterWorkload":188.29,"overallWorkload":153.52,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260714-ALL","date":"2026-07-14","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":97,"emsWorkload":115,"aideWorkload":176,"porterWorkload":176,"overallWorkload":141,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260715-ALL","date":"2026-07-15","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":124,"emsWorkload":127.5,"aideWorkload":149.57,"porterWorkload":149.57,"overallWorkload":137.66,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260716-ALL","date":"2026-07-16","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":97,"emsWorkload":167.5,"aideWorkload":118.71,"porterWorkload":118.71,"overallWorkload":125.48,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260717-ALL","date":"2026-07-17","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":124,"emsWorkload":112.5,"aideWorkload":209.29,"porterWorkload":209.29,"overallWorkload":163.77,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260718-ALL","date":"2026-07-18","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":88,"emsWorkload":123.75,"aideWorkload":130.86,"porterWorkload":130.86,"overallWorkload":118.3675,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260719-ALL","date":"2026-07-19","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":129,"emsWorkload":200,"aideWorkload":128,"porterWorkload":128,"overallWorkload":146.25,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260720-ALL","date":"2026-07-20","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":117,"emsWorkload":75,"aideWorkload":162.86,"porterWorkload":162.86,"overallWorkload":129.43,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260721-ALL","date":"2026-07-21","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":84,"emsWorkload":101.25,"aideWorkload":119.43,"porterWorkload":119.43,"overallWorkload":106.0275,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260722-ALL","date":"2026-07-22","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":127,"emsWorkload":151.25,"aideWorkload":156.43,"porterWorkload":190.47,"overallWorkload":156.2875,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260723-ALL","date":"2026-07-23","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":110.16,"emsWorkload":155,"aideWorkload":150,"porterWorkload":170,"overallWorkload":146.29,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260724-ALL","date":"2026-07-24","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":99.37,"emsWorkload":140.1,"aideWorkload":142.86,"porterWorkload":166.72,"overallWorkload":137.2625,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260725-ALL","date":"2026-07-25","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":108.48,"emsWorkload":150,"aideWorkload":123.71,"porterWorkload":125,"overallWorkload":126.7975,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260726-ALL","date":"2026-07-26","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":111.59,"emsWorkload":75,"aideWorkload":166.8,"porterWorkload":31,"overallWorkload":96.0975,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260727-ALL","date":"2026-07-27","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":142.03,"emsWorkload":125,"aideWorkload":142.86,"porterWorkload":125.31,"overallWorkload":133.8,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260728-ALL","date":"2026-07-28","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":152.19,"emsWorkload":165,"aideWorkload":156.8,"porterWorkload":190,"overallWorkload":165.9975,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260729-ALL","date":"2026-07-29","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":100.48,"emsWorkload":75,"aideWorkload":143.14,"porterWorkload":31,"overallWorkload":87.405,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260730-ALL","date":"2026-07-30","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":120,"emsWorkload":146.41,"aideWorkload":200,"porterWorkload":142.34,"overallWorkload":152.1875,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260731-ALL","date":"2026-07-31","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":111.17,"emsWorkload":150,"aideWorkload":135,"porterWorkload":100.5,"overallWorkload":124.1675,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260801-ALL","date":"2026-08-01","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":74.8,"emsWorkload":100,"aideWorkload":138.8,"porterWorkload":119,"overallWorkload":108.15,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260802-ALL","date":"2026-08-02","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":87.1,"emsWorkload":93.75,"aideWorkload":164,"porterWorkload":157.2,"overallWorkload":125.5125,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260803-ALL","date":"2026-08-03","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":127.3,"emsWorkload":223.75,"aideWorkload":198.2,"porterWorkload":165.78,"overallWorkload":178.7575,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260804-ALL","date":"2026-08-04","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":112.9,"emsWorkload":100,"aideWorkload":122.5,"porterWorkload":132,"overallWorkload":116.85,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260805-ALL","date":"2026-08-05","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":86.1,"emsWorkload":62.5,"aideWorkload":107.2,"porterWorkload":110.47,"overallWorkload":91.5675,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260806-ALL","date":"2026-08-06","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":102.8,"emsWorkload":165,"aideWorkload":136.8,"porterWorkload":110.63,"overallWorkload":128.8075,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260807-ALL","date":"2026-08-07","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":110.5,"emsWorkload":75,"aideWorkload":104,"porterWorkload":144.5,"overallWorkload":108.5,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260808-ALL","date":"2026-08-08","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":114.8,"emsWorkload":173.75,"aideWorkload":170.4,"porterWorkload":152.3,"overallWorkload":152.8125,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260809-ALL","date":"2026-08-09","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":125,"emsWorkload":122.5,"aideWorkload":178.2,"porterWorkload":159.2,"overallWorkload":146.225,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260810-ALL","date":"2026-08-10","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":129,"emsWorkload":188.75,"aideWorkload":190.4,"porterWorkload":202.3,"overallWorkload":177.6125,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260811-ALL","date":"2026-08-11","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":7,"emsWorkload":36.25,"aideWorkload":154,"porterWorkload":125.16,"overallWorkload":80.6025,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260812-ALL","date":"2026-08-12","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":121.4,"emsWorkload":50,"aideWorkload":130.8,"porterWorkload":172.97,"overallWorkload":118.7925,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260813-ALL","date":"2026-08-13","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":108.4,"emsWorkload":112.5,"aideWorkload":155,"porterWorkload":163.91,"overallWorkload":134.9525,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260814-ALL","date":"2026-08-14","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":65.2,"emsWorkload":187.5,"aideWorkload":159.8,"porterWorkload":156.9,"overallWorkload":142.35,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260815-ALL","date":"2026-08-15","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":124,"emsWorkload":95,"aideWorkload":180.8,"porterWorkload":145.16,"overallWorkload":136.24,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260816-ALL","date":"2026-08-16","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":106.8,"emsWorkload":200,"aideWorkload":147,"porterWorkload":141.7,"overallWorkload":148.875,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260817-ALL","date":"2026-08-17","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":94.2,"emsWorkload":102.5,"aideWorkload":162.2,"porterWorkload":198.5,"overallWorkload":139.35,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260818-ALL","date":"2026-08-18","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":120.6,"emsWorkload":36.25,"aideWorkload":206,"porterWorkload":134.53,"overallWorkload":124.345,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260819-ALL","date":"2026-08-19","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":97.46,"emsWorkload":125,"aideWorkload":156.29,"porterWorkload":133.75,"overallWorkload":128.125,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260820-ALL","date":"2026-08-20","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":91.83,"emsWorkload":73.7,"aideWorkload":118,"porterWorkload":172.19,"overallWorkload":113.93,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260821-ALL","date":"2026-08-21","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":105.91,"emsWorkload":175,"aideWorkload":149.43,"porterWorkload":147.34,"overallWorkload":144.42,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260822-ALL","date":"2026-08-22","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":92.14,"emsWorkload":170,"aideWorkload":160.71,"porterWorkload":175,"overallWorkload":149.4625,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260823-ALL","date":"2026-08-23","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":107.49,"emsWorkload":51.25,"aideWorkload":129.57,"porterWorkload":129.38,"overallWorkload":104.4225,"dataComplete":true,"workloadStatus":"สูง","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260824-ALL","date":"2026-08-24","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":96.57,"emsWorkload":86.25,"aideWorkload":196.43,"porterWorkload":178.13,"overallWorkload":139.345,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260825-ALL","date":"2026-08-25","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":134.94,"emsWorkload":148.75,"aideWorkload":238.43,"porterWorkload":154.69,"overallWorkload":169.2025,"dataComplete":true,"workloadStatus":"วิกฤต","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260826-ALL","date":"2026-08-26","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":105.71,"emsWorkload":50,"aideWorkload":107.14,"porterWorkload":129,"overallWorkload":97.9625,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260827-ALL","date":"2026-08-27","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":99.71,"emsWorkload":75,"aideWorkload":111.29,"porterWorkload":38,"overallWorkload":81,"dataComplete":true,"workloadStatus":"เหมาะสม","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"},{"recordId":"WL-20260828-ALL","date":"2026-08-28","shift":"รวมวัน","totalPatients":null,"red":null,"pink":null,"yellow":null,"green":null,"white":null,"black":null,"rnCount":null,"emsCount":null,"aideCount":null,"porterCount":null,"rnWorkload":102.32,"emsWorkload":null,"aideWorkload":null,"porterWorkload":165.16,"overallWorkload":66.87,"dataComplete":false,"workloadStatus":"ข้อมูลไม่ครบ","note":"ข้อมูลย้อนหลังจากไฟล์ต้นฉบับ"}];
+
+const state = {
+  raw:[], filtered:[], settings:{LOW_THRESHOLD:80,OPTIMAL_MAX:100,HIGH_MAX:120,AUTO_REFRESH_SEC:60},
+  token:sessionStorage.getItem('er_token') || '', user:null, authVerified:false,
+  charts:{}, staff:[], audit:[], source:'demo', dailyDate:'', dateBounds:{min:'',max:''}, pendingRecordId:null
+};
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+try{state.user=JSON.parse(sessionStorage.getItem('er_user')||'null')}catch(_){sessionStorage.removeItem('er_user')}
+const gasUrl = () => [CONFIG.APP_GAS_URL,CONFIG.GAS_URL].find(v=>/^https:\/\/script\.google\.com\/macros\/s\//.test(v)) || '';
+const hasGas = () => !!gasUrl();
+const isLoggedIn = () => !!(state.token && state.authVerified);
+const isAdmin = () => isLoggedIn() && String(state.user?.role||'').toUpperCase()==='ADMIN';
+const n = v => {
+  if(v===null||typeof v==='undefined'||v==='')return null;
+  if(typeof v==='number')return Number.isFinite(v)?v:null;
+  const cleaned=String(v).trim().replace(/,/g,'').replace(/[%％]\s*$/,'').trim();
+  if(!cleaned)return null;
+  const value=Number(cleaned);
+  return Number.isFinite(value)?value:null;
+};
+const fmt = (v,d=1) => n(v)===null ? '–' : Number(v).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt0 = v => n(v)===null ? '–' : Math.round(Number(v)).toLocaleString('th-TH');
+const thDate = s => s ? new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',year:'numeric'}).format(new Date(s+'T00:00:00')) : '–';
+const escapeHtml = s => String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const avg = arr => { const x=arr.map(n).filter(v=>v!==null); return x.length ? x.reduce((a,b)=>a+b,0)/x.length : null; };
+const sum = arr => arr.map(n).filter(v=>v!==null).reduce((a,b)=>a+b,0);
+const pct = (a,b) => b ? (a/b*100) : 0;
+
+function firstValue(record,keys){
+  for(const key of keys){
+    if(Object.prototype.hasOwnProperty.call(record||{},key)&&record[key]!==''&&record[key]!==null&&typeof record[key]!=='undefined')return record[key];
+  }
+  return null;
+}
+function statusFromWorkload(value,complete=true){
+  const workload=n(value);
+  if(!complete||workload===null)return 'ข้อมูลไม่ครบ';
+  const low=Number(state.settings.LOW_THRESHOLD||80),optimal=Number(state.settings.OPTIMAL_MAX||100),high=Number(state.settings.HIGH_MAX||120);
+  return workload<low?'ต่ำ':workload<=optimal?'เหมาะสม':workload<=high?'สูง':'วิกฤต';
+}
+function normalizeApiRecord(record){
+  const source=record||{};
+  const rnWorkload=n(firstValue(source,['rnWorkload','RN_Workload','rn_workload','RNWorkload']));
+  const emsWorkload=n(firstValue(source,['emsWorkload','EMS_Workload','ems_workload','EMSWorkload']));
+  const aideWorkload=n(firstValue(source,['aideWorkload','Aide_Workload','aide_workload','AideWorkload']));
+  const porterWorkload=n(firstValue(source,['porterWorkload','Porter_Workload','porter_workload','PorterWorkload']));
+  const workloads=[rnWorkload,emsWorkload,aideWorkload,porterWorkload];
+  const complete=workloads.every(value=>value!==null);
+  const calculatedOverall=complete?workloads.reduce((total,value)=>total+value,0)/workloads.length:null;
+  const overallWorkload=n(firstValue(source,['overallWorkload','Overall_Workload','overall_workload','OverallWorkload']))??calculatedOverall;
+  const workloadStatus=String(firstValue(source,['workloadStatus','WorkloadStatus','workload_status'])||statusFromWorkload(overallWorkload,complete));
+  return {...source,
+    recordId:String(firstValue(source,['recordId','RecordID','record_id'])||''),
+    date:String(firstValue(source,['date','Date'])||'').slice(0,10),
+    shift:String(firstValue(source,['shift','Shift'])||'รวมวัน'),
+    rnWorkload,emsWorkload,aideWorkload,porterWorkload,overallWorkload,
+    dataComplete:complete,workloadStatus
+  };
+}
+
+function isoDateInTimezone(date=new Date()){
+  const timezone=String(state.settings.TIMEZONE||'Asia/Bangkok');
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+  const value=Object.fromEntries(parts.filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+  return `${value.year}-${value.month}-${value.day}`;
+}
+function shiftIsoDate(value,days){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return isoDateInTimezone();
+  const [year,month,day]=value.split('-').map(Number),date=new Date(Date.UTC(year,month-1,day));
+  date.setUTCDate(date.getUTCDate()+days);
+  return date.toISOString().slice(0,10);
+}
+
+function toast(msg,type='ok'){const d=document.createElement('div');d.className='toast '+type;d.textContent=msg;$('#toastBox').appendChild(d);setTimeout(()=>d.remove(),3800)}
+function openModal(id){$('#'+id).classList.add('show')}
+function closeModal(id){$('#'+id).classList.remove('show')}
+window.closeModal=closeModal;
+
+function jsonpGet(action, params={}){
+  return new Promise((resolve,reject)=>{
+    const cb='__erJsonp_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+    const u=new URL(gasUrl());u.searchParams.set('action',action);u.searchParams.set('callback',cb);
+    Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')u.searchParams.set(k,v)});
+    const script=document.createElement('script');
+    const timer=setTimeout(()=>{cleanup();reject(new Error('JSONP timeout'))},15000);
+    const cleanup=()=>{clearTimeout(timer);delete window[cb];script.remove()};
+    window[cb]=data=>{cleanup();resolve(data)};
+    script.onerror=()=>{cleanup();reject(new Error('เชื่อมต่อ GAS ไม่สำเร็จ'))};
+    script.src=u.toString();document.head.appendChild(script);
+  });
+}
+async function apiGet(action, params={}){
+  if(!hasGas()){
+    if(action==='data'||action==='getdata') return {ok:true,data:DEMO_DATA,settings:state.settings,fetchedAt:new Date().toISOString()};
+    if(action==='ping') return {ok:true,service:'Demo mode',now:new Date().toISOString(),spreadsheet:'Embedded historical data'};
+    return {ok:false,error:'ยังไม่ได้ใส่ GAS Web App URL'};
+  }
+  const u = new URL(gasUrl());
+  u.searchParams.set('action',action);
+  Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')u.searchParams.set(k,v)});
+  try{
+    const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+    const res=await fetch(u.toString(),{cache:'no-store',signal:controller.signal});clearTimeout(timer);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    return await res.json();
+  }catch(_){
+    return await jsonpGet(action,params);
+  }
+}
+function iframePost(payload){
+  return new Promise((resolve,reject)=>{
+    const reqId='P'+Date.now()+'_'+Math.random().toString(36).slice(2);
+    const frame=$('#gasPostFrame');
+    const timer=setTimeout(()=>{window.removeEventListener('message',handler);reject(new Error('POST timeout'))},18000);
+    const handler=e=>{
+      const m=e.data;if(e.source!==frame.contentWindow||!m||m.type!=='ER_GAS_POST'||m.reqId!==reqId)return;
+      clearTimeout(timer);window.removeEventListener('message',handler);resolve(m.data);
+    };
+    window.addEventListener('message',handler);
+    const form=$('#gasPostForm');form.action=gasUrl();
+    $('#gasPostPayload').value=JSON.stringify({...payload,client:'Standalone HTML',_transport:'iframe',_reqId:reqId});
+    form.submit();
+  });
+}
+async function apiPost(payload){
+  if(!hasGas()) throw new Error('กรุณาใส่ GAS Web App URL ใน CONFIG.GAS_URL ก่อน');
+  const body={...payload,client:'Standalone HTML'};
+  try{
+    const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+    const res=await fetch(gasUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:controller.signal});clearTimeout(timer);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    return await res.json();
+  }catch(_){
+    return await iframePost(payload);
+  }
+}
+
+function setConnection(live,text){
+  $('#connDot').className='dot '+(live?'live':'off'); $('#connText').textContent=text;
+  $('#sideMode').textContent=text;
+}
+function applyOrg(){
+  const s=state.settings||{};
+  $('#orgName').textContent=(s.HOSPITAL_NAME||'โรงพยาบาลหนองวัวซอ')+' • '+(s.DEPARTMENT||'งานอุบัติเหตุและฉุกเฉิน');
+}
+
+async function loadData(showToast=false){
+  $('#refreshBtn').disabled=true;
+  try{
+    let r;
+    if(isLoggedIn()){
+      try{
+        r=await apiPost({action:'getData',token:state.token});
+        if(!r.ok)throw new Error(r.error||'โหลดข้อมูลไม่สำเร็จ');
+      }catch(e){
+        if(!/SESSION_EXPIRED|AUTH_REQUIRED/.test(e.message))throw e;
+        clearAuthState();updateAuthUI();showSection('dashboard');toast('Session หมดอายุ กรุณาเข้าสู่ระบบใหม่','err');
+        r=await apiGet('data');
+      }
+    }else{
+      r=await apiGet('data');
+    }
+    if(!r.ok) throw new Error(r.error||'โหลดข้อมูลไม่สำเร็จ');
+    state.raw=(Array.isArray(r.data)?r.data:[]).map(normalizeApiRecord);
+    state.settings={...state.settings,...(r.settings||{})};
+    state.source=hasGas()?'gas':'demo';
+    setConnection(hasGas(),hasGas()?'Live Google Sheets':'Demo / ยังไม่เชื่อม GAS');
+    applyOrg();
+    setupDateBounds();
+    applyFilters(false);
+    $('#updatedAt').textContent=new Intl.DateTimeFormat('th-TH',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}).format(new Date());
+    if(showToast)toast('รีเฟรชข้อมูลแล้ว');
+  }catch(e){setConnection(false,'เชื่อมต่อไม่ได้');toast(e.message,'err')}
+  finally{$('#refreshBtn').disabled=false}
+}
+
+function setupDateBounds(){
+  const ds=state.raw.map(r=>r.date).filter(Boolean).sort();
+  if(!ds.length)return;
+  const a=$('#filterStart'),b=$('#filterEnd');
+  // Do not set min/max: users must be able to choose and save dates beyond historical data.
+  const autoStart=!a.value||a.value===state.dateBounds.min;
+  const autoEnd=!b.value||b.value===state.dateBounds.max;
+  state.dateBounds={min:ds[0],max:ds[ds.length-1]};
+  if(autoStart)a.value=state.dateBounds.min;
+  if(autoEnd)b.value=state.dateBounds.max;
+}
+
+function applyFilters(render=true){
+  const start=$('#filterStart').value,end=$('#filterEnd').value,shift=$('#filterShift').value,status=$('#filterStatus').value;
+  if(start&&end&&start>end){toast('วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด','err');return}
+  state.filtered=state.raw.filter(r=>(!start||r.date>=start)&&(!end||r.date<=end)&&(shift==='ทั้งหมด'||r.shift===shift)&&(status==='ทั้งหมด'||r.workloadStatus===status));
+  renderAll();
+  if(render)toast('ใช้ตัวกรองแล้ว');
+}
+function resetFilters(){ $('#filterStart').value='';$('#filterEnd').value='';$('#filterShift').value='ทั้งหมด';$('#filterStatus').value='ทั้งหมด';setupDateBounds();applyFilters(false) }
+
+function statusClass(v){
+  if(v==='วิกฤต')return'crit'; if(v==='สูง')return'hi'; if(v==='เหมาะสม')return'ok'; if(v==='ต่ำ')return'lo'; return'';
+}
+function workloadClass(v, complete=true){
+  const x=n(v); if(x===null)return''; if(!complete)return'';
+  const low=Number(state.settings.LOW_THRESHOLD||80),opt=Number(state.settings.OPTIMAL_MAX||100),high=Number(state.settings.HIGH_MAX||120);
+  return x<low?'lo':x<=opt?'ok':x<=high?'hi':'crit';
+}
+function computeSummary(rows){
+  const complete=rows.filter(r=>r.dataComplete!==false && [r.rnWorkload,r.emsWorkload,r.aideWorkload,r.porterWorkload].every(v=>n(v)!==null));
+  const roleAvgs={
+    rn:avg(rows.map(r=>r.rnWorkload)),ems:avg(rows.map(r=>r.emsWorkload)),aide:avg(rows.map(r=>r.aideWorkload)),porter:avg(rows.map(r=>r.porterWorkload))
+  };
+  const roleCounts={
+    rn:rows.filter(r=>n(r.rnWorkload)!==null).length,ems:rows.filter(r=>n(r.emsWorkload)!==null).length,
+    aide:rows.filter(r=>n(r.aideWorkload)!==null).length,porter:rows.filter(r=>n(r.porterWorkload)!==null).length
+  };
+  const overall=avg(complete.map(r=>r.overallWorkload));
+  const critical=complete.filter(r=>r.workloadStatus==='วิกฤต').length;
+  const high=complete.filter(r=>r.workloadStatus==='สูง').length;
+  const ok=complete.filter(r=>r.workloadStatus==='เหมาะสม').length;
+  const low=complete.filter(r=>r.workloadStatus==='ต่ำ').length;
+  const peak=complete.slice().sort((a,b)=>(n(b.overallWorkload)||0)-(n(a.overallWorkload)||0))[0]||null;
+  const patientRows=rows.filter(r=>n(r.totalPatients)!==null);
+  const patients=sum(patientRows.map(r=>r.totalPatients));
+  return {complete,roleAvgs,roleCounts,overall,critical,high,ok,low,peak,patients,patientRows,completeness:pct(complete.length,rows.length)};
+}
+
+function renderKpis(){
+  const s=computeSummary(state.filtered);
+  const start=$('#filterStart').value,end=$('#filterEnd').value;
+  const period=!state.filtered.length?'ไม่พบข้อมูลในช่วงที่เลือก':start&&end&&start===end?`${thDate(start)} • ${state.filtered.length} รายการ`:`${start?thDate(start):'วันแรก'} – ${end?thDate(end):'วันล่าสุด'} • ${state.filtered.length} รายการ`;
+  $('#kpiPeriod').textContent=period;
+  const roleEntries=[
+    ['พยาบาล (RN)',s.roleAvgs.rn,s.roleCounts.rn,'#00d4ff'],
+    ['EMS/เวชกิจฉุกเฉิน',s.roleAvgs.ems,s.roleCounts.ems,'#7c3aed'],
+    ['ผู้ช่วยเหลือคนไข้',s.roleAvgs.aide,s.roleCounts.aide,'#ff2ca8'],
+    ['พนักงานเปล',s.roleAvgs.porter,s.roleCounts.porter,'#ff9f1c']
+  ];
+  const items=[
+    ...roleEntries.map(([l,v,count,c])=>({l, v:n(v)===null?'ไม่มีข้อมูล':fmt(v,1)+'%',sub:count?`ภาระงานเฉลี่ยจาก ${count} รายการ`:'ยังไม่มีค่าภาระงาน',c})),
+    {l:'ภาระงานรวมเฉลี่ย',v:n(s.overall)===null?'ไม่มีข้อมูล':fmt(s.overall,1)+'%',sub:s.complete.length+' รายการข้อมูลครบ',c:'#8bff5a'},
+    {l:'วันวิกฤต',v:fmt0(s.critical),sub:fmt(pct(s.critical,s.complete.length),1)+'% ของวันข้อมูลครบ',c:'#ff3b5c'}
+  ];
+  $('#kpiGrid').innerHTML=items.map(x=>`<div class="kpi" style="--accent:${x.c}"><div class="label">${x.l}</div><div class="value">${x.v}</div><div class="sub">${x.sub}</div></div>`).join('');
+}
+
+function chartDefaults(){
+  if(!window.Chart)return;
+  Chart.defaults.color='#a9b6ca';Chart.defaults.borderColor='rgba(255,255,255,.07)';Chart.defaults.font.family='Inter, "Noto Sans Thai", Segoe UI, sans-serif';
+}
+function killChart(id){if(state.charts[id]){state.charts[id].destroy();delete state.charts[id]}}
+function renderCharts(){
+  if(!window.Chart){return}
+  const rows=state.filtered,s=computeSummary(rows),labels=rows.map(r=>thDate(r.date).replace(' พ.ศ.',''));
+  const commonOpts={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{usePointStyle:true,boxWidth:8}}}};
+  killChart('trend');
+  state.charts.trend=new Chart($('#trendChart'),{type:'line',data:{labels,datasets:[
+    {label:'RN',data:rows.map(r=>r.rnWorkload),borderColor:'#00d4ff',backgroundColor:'#00d4ff',tension:.25,pointRadius:2},
+    {label:'EMS',data:rows.map(r=>r.emsWorkload),borderColor:'#7c3aed',backgroundColor:'#7c3aed',tension:.25,pointRadius:2},
+    {label:'ผู้ช่วยฯ',data:rows.map(r=>r.aideWorkload),borderColor:'#ff2ca8',backgroundColor:'#ff2ca8',tension:.25,pointRadius:2},
+    {label:'พนักงานเปล',data:rows.map(r=>r.porterWorkload),borderColor:'#ff9f1c',backgroundColor:'#ff9f1c',tension:.25,pointRadius:2},
+    {label:'รวม',data:rows.map(r=>r.overallWorkload),borderColor:'#8bff5a',backgroundColor:'#8bff5a',borderWidth:3,tension:.25,pointRadius:1}
+  ]},options:{...commonOpts,scales:{y:{suggestedMin:0,suggestedMax:180,ticks:{callback:v=>v+'%'}},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}}}}});
+  $('#trendCount').textContent=rows.length+' วัน';
+
+  killChart('role');
+  state.charts.role=new Chart($('#roleChart'),{type:'bar',data:{labels:['RN','EMS','ผู้ช่วยฯ','พนักงานเปล'],datasets:[{label:'เฉลี่ย %',data:[s.roleAvgs.rn,s.roleAvgs.ems,s.roleAvgs.aide,s.roleAvgs.porter],backgroundColor:['#00d4ff','#7c3aed','#ff2ca8','#ff9f1c'],borderRadius:10}]},options:{...commonOpts,plugins:{...commonOpts.plugins,legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{callback:v=>v+'%'}}}}});
+
+  killChart('status');
+  state.charts.status=new Chart($('#statusChart'),{type:'doughnut',data:{labels:['วิกฤต','สูง','เหมาะสม','ต่ำ'],datasets:[{data:[s.critical,s.high,s.ok,s.low],backgroundColor:['#ff3b5c','#ffd447','#29f39a','#4da3ff'],borderWidth:0,hoverOffset:5}]},options:{...commonOpts,cutout:'66%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}}}}});
+
+  const triage=[sum(rows.map(r=>r.red)),sum(rows.map(r=>r.pink)),sum(rows.map(r=>r.yellow)),sum(rows.map(r=>r.green)),sum(rows.map(r=>r.white)),sum(rows.map(r=>r.black))];
+  const hasTriage=rows.some(r=>[r.red,r.pink,r.yellow,r.green,r.white,r.black].some(v=>n(v)!==null));
+  killChart('triage');
+  if(hasTriage){
+    $('#triageArea').innerHTML='<canvas id="triageChart"></canvas>';
+    state.charts.triage=new Chart($('#triageChart'),{type:'bar',data:{labels:['แดง','ชมพู','เหลือง','เขียว','ขาว','ดำ'],datasets:[{data:triage,backgroundColor:['#ff334f','#ff70c7','#ffd447','#29f39a','#f8fafc','#606a7c'],borderRadius:8}]},options:{...commonOpts,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+  }else{
+    $('#triageArea').innerHTML='<div class="empty"><div><b>ยังไม่มีข้อมูล Triage ในไฟล์ย้อนหลัง</b>เมื่อเริ่มบันทึกจำนวนผู้ป่วยตามระดับ แผนภูมินี้จะแสดงอัตโนมัติ</div></div>';
+  }
+
+  renderCapacityChart(rows); renderPatientChart(rows);
+}
+
+function renderCapacityChart(rows){
+  const hasCounts=rows.some(r=>[r.rnCount,r.emsCount,r.aideCount,r.porterCount].some(v=>n(v)!==null));
+  killChart('capacity');
+  if(!hasCounts){$('#capacityArea').innerHTML='<div class="empty"><div><b>รอข้อมูลจำนวนบุคลากรรายวัน</b>กรอก RN / EMS / ผู้ช่วยฯ / พนักงานเปล ในหน้าข้อมูลรายวัน เพื่อวิเคราะห์กำลังคนเทียบภาระงาน</div></div>';return}
+  $('#capacityArea').innerHTML='<canvas id="capacityChart"></canvas>';
+  const labels=rows.map(r=>thDate(r.date));
+  state.charts.capacity=new Chart($('#capacityChart'),{type:'line',data:{labels,datasets:[
+    {label:'RN workload',data:rows.map(r=>r.rnWorkload),borderColor:'#00d4ff',yAxisID:'y',tension:.25},
+    {label:'RN count',data:rows.map(r=>r.rnCount),borderColor:'#8bff5a',yAxisID:'y1',tension:.25}
+  ]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{position:'left',ticks:{callback:v=>v+'%'}},y1:{position:'right',grid:{drawOnChartArea:false},beginAtZero:true}},plugins:{legend:{labels:{usePointStyle:true}}}}});
+}
+function renderPatientChart(rows){
+  const has=rows.some(r=>n(r.totalPatients)!==null);killChart('patient');
+  if(!has){$('#patientArea').innerHTML='<div class="empty"><div><b>ยังไม่มีจำนวนผู้ป่วยในข้อมูลย้อนหลัง</b>เมื่อเพิ่มข้อมูลใหม่ ระบบจะแสดงแนวโน้มจำนวนผู้ป่วยรายวัน</div></div>';return}
+  $('#patientArea').innerHTML='<canvas id="patientChart"></canvas>';
+  state.charts.patient=new Chart($('#patientChart'),{type:'bar',data:{labels:rows.map(r=>thDate(r.date)),datasets:[{label:'ผู้ป่วย',data:rows.map(r=>r.totalPatients),backgroundColor:'#00d4ff',borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+}
+
+function renderInsights(){
+  const rows=state.filtered,s=computeSummary(rows);
+  const roles=[['พยาบาล',s.roleAvgs.rn],['EMS/เวชกิจ',s.roleAvgs.ems],['ผู้ช่วยฯ',s.roleAvgs.aide],['พนักงานเปล',s.roleAvgs.porter]].filter(x=>n(x[1])!==null).sort((a,b)=>b[1]-a[1]);
+  const top=roles[0];
+  const incomplete=rows.length-s.complete.length;
+  const out=[];
+  if(top)out.push(['⚡','กลุ่มภาระงานเฉลี่ยสูงสุด',`${top[0]} เฉลี่ย ${fmt(top[1],1)}% ในช่วงที่เลือก`]);
+  if(s.peak)out.push(['▲','วันที่ภาระงานรวมสูงสุด',`${thDate(s.peak.date)} = ${fmt(s.peak.overallWorkload,1)}%`]);
+  out.push(['!','วันระดับวิกฤต',`${s.critical} วัน (${fmt(pct(s.critical,s.complete.length),1)}% ของวันที่ข้อมูลครบ)`]);
+  out.push(['✓','ความครบถ้วนข้อมูลภาระงาน',`${fmt(s.completeness,1)}% • ไม่ครบ ${incomplete} วัน`]);
+  $('#insightList').innerHTML=out.map(x=>`<div class="insight"><div class="badge">${x[0]}</div><div><b>${x[1]}</b><span>${x[2]}</span></div></div>`).join('');
+
+  const triageMismatch=rows.filter(r=>{
+    const t=[r.red,r.pink,r.yellow,r.green,r.white,r.black]; if(n(r.totalPatients)===null||!t.some(v=>n(v)!==null))return false;
+    return Math.round(sum(t))!==Math.round(Number(r.totalPatients));
+  }).length;
+  const missingPatient=rows.filter(r=>n(r.totalPatients)===null).length;
+  const missingStaff=rows.filter(r=>[r.rnCount,r.emsCount,r.aideCount,r.porterCount].every(v=>n(v)===null)).length;
+  const q=[
+    ['◉','ภาระงาน 4 กลุ่มครบ',`${s.complete.length}/${rows.length} รายการ (${fmt(s.completeness,1)}%)`],
+    ['▦','จำนวนผู้ป่วยยังไม่บันทึก',`${missingPatient} รายการ`],
+    ['♟','จำนวนบุคลากรยังไม่บันทึก',`${missingStaff} รายการ`],
+    [triageMismatch?'!':'✓','ตรวจผลรวม Triage',triageMismatch?`พบ ${triageMismatch} รายการที่ยอด Triage ไม่ตรงผู้ป่วยรวม`:'ไม่พบความไม่สอดคล้อง']
+  ];
+  $('#qualityList').innerHTML=q.map(x=>`<div class="insight"><div class="badge">${x[0]}</div><div><b>${x[1]}</b><span>${x[2]}</span></div></div>`).join('');
+}
+
+function renderHeatmap(){
+  const rows=state.filtered.slice(-70);
+  if(!rows.length){$('#heatmap').innerHTML='<div class="empty">ไม่พบข้อมูล</div>';return}
+  const max=Math.max(...rows.map(r=>n(r.overallWorkload)||0),120);
+  $('#heatmap').innerHTML=rows.map(r=>{
+    const v=n(r.overallWorkload); const alpha=v===null?.08:Math.min(.72,.10+(v/max)*.62);
+    const col=v!==null&&v>120?`rgba(255,59,92,${alpha})`:v!==null&&v>100?`rgba(255,212,71,${alpha*.8})`:`rgba(41,243,154,${alpha*.55})`;
+    return `<button class="heatcell" style="background:${col};color:#fff" onclick="jumpToDate('${r.date}')"><span>${thDate(r.date).split(' ')[0]} ${new Intl.DateTimeFormat('th-TH',{month:'short'}).format(new Date(r.date+'T00:00:00'))}</span><strong>${fmt(v,0)}%</strong></button>`;
+  }).join('');
+}
+function setDailyDate(date){
+  state.dailyDate=/^\d{4}-\d{2}-\d{2}$/.test(date||'')?date:'';
+  $('#dailyDatePicker').value=state.dailyDate;
+  $('#dailyDateStatus').textContent=state.dailyDate?`กำลังแสดงวันที่ ${thDate(state.dailyDate)}`:'กำลังแสดงข้อมูลทุกวัน';
+  renderDailyTable();
+}
+window.jumpToDate=function(date){showSection('daily');$('#tableSearch').value='';setDailyDate(date)};
+
+function renderDailyTable(){
+  const search=$('#tableSearch').value.trim().toLowerCase();
+  const shift=$('#filterShift').value,status=$('#filterStatus').value;
+  const source=state.dailyDate
+    ? state.raw.filter(r=>r.date===state.dailyDate&&(shift==='ทั้งหมด'||r.shift===shift)&&(status==='ทั้งหมด'||r.workloadStatus===status))
+    : state.filtered;
+  const rows=source.filter(r=>!search||[r.date,r.shift,r.workloadStatus,r.note].join(' ').toLowerCase().includes(search)).slice().reverse();
+  const logged=isLoggedIn();
+  $('#dailyTable thead').innerHTML=`<tr><th>วันที่</th><th>เวร</th><th class="num">ผู้ป่วย</th><th>Triage R/P/Y/G/W/B</th><th class="num">RN</th><th class="num">EMS</th><th class="num">ผู้ช่วยฯ</th><th class="num">เปล</th><th class="num">รวม</th><th>สถานะ</th><th>หมายเหตุ</th><th>จัดการ</th></tr>`;
+  $('#dailyTable tbody').innerHTML=rows.map(r=>`<tr>
+    <td>${thDate(r.date)}</td><td>${escapeHtml(r.shift)}</td><td class="num">${fmt0(r.totalPatients)}</td>
+    <td>${[r.red,r.pink,r.yellow,r.green,r.white,r.black].map(fmt0).join(' / ')}</td>
+    <td class="num work ${workloadClass(r.rnWorkload)}">${fmt(r.rnWorkload,1)}%</td>
+    <td class="num work ${workloadClass(r.emsWorkload)}">${fmt(r.emsWorkload,1)}%</td>
+    <td class="num work ${workloadClass(r.aideWorkload)}">${fmt(r.aideWorkload,1)}%</td>
+    <td class="num work ${workloadClass(r.porterWorkload)}">${fmt(r.porterWorkload,1)}%</td>
+    <td class="num work ${statusClass(r.workloadStatus)}">${fmt(r.overallWorkload,1)}%</td>
+    <td><span class="pill ${r.workloadStatus==='วิกฤต'?'critical':r.workloadStatus==='สูง'?'high':r.workloadStatus==='เหมาะสม'?'ok':r.workloadStatus==='ต่ำ'?'low':''}">${escapeHtml(r.workloadStatus||'–')}</span></td>
+    <td title="${escapeHtml(r.note)}">${escapeHtml((r.note||'').slice(0,34))}</td>
+    <td>${logged
+      ? `<button class="btn sm" data-action="edit-record" data-id="${escapeHtml(r.recordId)}">แก้ไข</button> <button class="btn sm danger" data-action="delete-record" data-id="${escapeHtml(r.recordId)}">ลบ</button>`
+      : `<button class="btn sm" data-action="login-edit" data-id="${escapeHtml(r.recordId)}">🔐 Login เพื่อแก้ไข</button>`}
+    </td>
+  </tr>`).join('') || '<tr><td colspan="12" class="center" style="padding:28px;color:var(--muted)">ไม่พบข้อมูล — กด “เพิ่มข้อมูล” เพื่อสร้างรายการใหม่</td></tr>';
+}
+
+function renderAll(){renderKpis();renderCharts();renderInsights();renderHeatmap();renderDailyTable()}
+
+function showSection(name){
+  if(name==='staff'&&!isLoggedIn()){openLogin();return}
+  if(name==='admin'&&!isAdmin()){toast(isLoggedIn()?'บัญชีนี้ไม่มีสิทธิ์ Admin':'กรุณาเข้าสู่ระบบ','err');if(!isLoggedIn())openLogin();return}
+  $$('.section').forEach(x=>x.classList.remove('active'));$('#sec-'+name).classList.add('active');
+  $$('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.section===name));
+  const titles={dashboard:'Dashboard ภาระงานห้องฉุกเฉิน',analytics:'Analytics เชิงลึก',daily:'ข้อมูลภาระงานรายวัน',staff:'รายชื่อบุคลากร ER',admin:'Admin Console'};
+  $('#pageTitle').textContent=titles[name]||'ER Workload';
+  if(name==='staff')loadStaff(); if(name==='admin'){loadAudit();renderSystemInfo()}
+}
+window.showSection=showSection;
+$$('.navbtn').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.section)));
+
+function openLogin(){if(!hasGas()){toast('กรุณาใส่ GAS Web App URL ก่อนเข้าสู่ระบบ','err');return}openModal('loginModal');setTimeout(()=>$('#loginUser').focus(),100)}
+window.openLogin=openLogin;
+function updateAuthUI(){
+  const logged=isLoggedIn();
+  $('#authBtn').textContent=logged?`ออกจากระบบ • ${state.user?.displayName||state.user?.username||''}`:'เข้าสู่ระบบ';
+  $$('[data-protected="true"]').forEach(el=>{el.style.display=logged&&(!el.dataset.adminOnly||isAdmin())?'flex':'none'});
+  $$('.auth-only').forEach(el=>{el.style.display=logged?'inline-flex':'none'});
+  $$('[data-admin-action="true"]').forEach(el=>{el.style.display=isAdmin()?'inline-flex':'none'});
+  $('#staffLocked').style.display=logged?'none':'block';$('#staffContent').style.display=logged?'block':'none';
+  $('#adminLocked').style.display=isAdmin()?'none':'block';$('#adminContent').style.display=isAdmin()?'block':'none';
+  renderDailyTable();
+}
+async function login(){
+  const username=$('#loginUser').value.trim(),password=$('#loginPass').value;
+  if(!username||!password){toast('กรุณากรอก Username และ Password','err');return}
+  $('#loginSubmit').disabled=true;
+  try{
+    const r=await apiPost({action:'login',username,password});
+    if(!r.ok)throw new Error(r.error||'เข้าสู่ระบบไม่สำเร็จ');
+    state.token=r.token;state.user=r.user;state.authVerified=true;sessionStorage.setItem('er_token',r.token);sessionStorage.setItem('er_user',JSON.stringify(r.user));
+    closeModal('loginModal');$('#loginPass').value='';updateAuthUI();await loadData(false);toast('เข้าสู่ระบบสำเร็จ');
+    if(state.pendingRecordId!==null){const pendingId=state.pendingRecordId;state.pendingRecordId=null;openRecord(pendingId)}
+  }catch(e){toast(e.message,'err')}finally{$('#loginSubmit').disabled=false}
+}
+async function logout(){
+  try{if(state.token)await apiPost({action:'logout',token:state.token})}catch(_){}
+  clearAuthState();updateAuthUI();showSection('dashboard');await loadData(false);toast('ออกจากระบบแล้ว')
+}
+
+function clearAuthState(){state.token='';state.user=null;state.authVerified=false;state.staff=[];state.audit=[];state.pendingRecordId=null;sessionStorage.removeItem('er_token');sessionStorage.removeItem('er_user')}
+function requireLogin(){if(!isLoggedIn()){openLogin();return false}return true}
+
+function clearRecordForm(){
+  ['rId','rDate','rTotal','rRed','rPink','rYellow','rGreen','rWhite','rBlack','rRnCount','rEmsCount','rAideCount','rPorterCount','rRnW','rEmsW','rAideW','rPorterW','rNote'].forEach(id=>$('#'+id).value='');
+  $('#rDate').value=isoDateInTimezone();$('#rShift').value='รวมวัน';$('#recordModalTitle').textContent='เพิ่มข้อมูลรายวัน';
+}
+function openRecord(id=''){
+  if(!isLoggedIn()){state.pendingRecordId=id;openLogin();return}clearRecordForm();
+  if(id){
+    const r=state.raw.find(x=>x.recordId===id);if(!r)return;
+    $('#recordModalTitle').textContent='แก้ไขข้อมูลรายวัน';$('#rId').value=r.recordId;$('#rDate').value=r.date;$('#rShift').value=r.shift||'รวมวัน';
+    const map={rTotal:'totalPatients',rRed:'red',rPink:'pink',rYellow:'yellow',rGreen:'green',rWhite:'white',rBlack:'black',rRnCount:'rnCount',rEmsCount:'emsCount',rAideCount:'aideCount',rPorterCount:'porterCount',rRnW:'rnWorkload',rEmsW:'emsWorkload',rAideW:'aideWorkload',rPorterW:'porterWorkload',rNote:'note'};
+    Object.entries(map).forEach(([id,k])=>$('#'+id).value=r[k]??'');
+  }
+  openModal('recordModal');
+}
+window.editRecord=id=>openRecord(id);
+function inputNum(id){return $('#'+id).value===''?null:Number($('#'+id).value)}
+async function saveRecord(){
+  const record={recordId:$('#rId').value,date:$('#rDate').value,shift:$('#rShift').value,totalPatients:inputNum('rTotal'),red:inputNum('rRed'),pink:inputNum('rPink'),yellow:inputNum('rYellow'),green:inputNum('rGreen'),white:inputNum('rWhite'),black:inputNum('rBlack'),rnCount:inputNum('rRnCount'),emsCount:inputNum('rEmsCount'),aideCount:inputNum('rAideCount'),porterCount:inputNum('rPorterCount'),rnWorkload:inputNum('rRnW'),emsWorkload:inputNum('rEmsW'),aideWorkload:inputNum('rAideW'),porterWorkload:inputNum('rPorterW'),note:$('#rNote').value};
+  if(!record.date){toast('กรุณาเลือกวันที่','err');return}
+  const duplicate=!record.recordId&&state.raw.find(item=>item.date===record.date&&item.shift===record.shift);
+  if(duplicate&&!confirm(`มีข้อมูลวันที่ ${thDate(record.date)} เวร ${record.shift} อยู่แล้ว ต้องการแก้ไขรายการเดิมหรือไม่?`))return;
+  if(duplicate)record.recordId=duplicate.recordId;
+  $('#saveRecordBtn').disabled=true;
+  try{const r=await apiPost({action:'saveRecord',token:state.token,record});if(!r.ok)throw new Error(r.error||'บันทึกไม่สำเร็จ');closeModal('recordModal');state.dailyDate=record.date;$('#dailyDatePicker').value=record.date;toast(r.warning?'บันทึกแล้ว • '+r.warning:'บันทึกข้อมูลแล้ว');await loadData(false);setDailyDate(record.date)}
+  catch(e){if(/SESSION_EXPIRED|AUTH_REQUIRED/.test(e.message)){forceLogout()}toast(e.message,'err')}finally{$('#saveRecordBtn').disabled=false}
+}
+async function deleteRecord(id){
+  if(!requireLogin()||!confirm('ยืนยันลบรายการนี้?'))return;
+  try{const r=await apiPost({action:'deleteRecord',token:state.token,recordId:id});if(!r.ok)throw new Error(r.error||'ลบไม่สำเร็จ');toast('ลบแล้ว');await loadData(false)}catch(e){toast(e.message,'err')}
+}
+window.deleteRecord=deleteRecord;
+
+async function loadStaff(){
+  if(!isLoggedIn())return;
+  try{const r=await apiPost({action:'getStaff',token:state.token});if(!r.ok)throw new Error(r.error);state.staff=r.staff||[];renderStaffTable()}catch(e){if(/SESSION_EXPIRED|AUTH_REQUIRED/.test(e.message))forceLogout();else toast(e.message,'err')}
+}
+function renderStaffTable(){
+  const canManage=isAdmin();
+  $('#staffTable thead').innerHTML=`<tr><th>Staff ID</th><th>ชื่อ-สกุล</th><th>กลุ่ม</th><th>ตำแหน่ง</th><th>เวรหลัก</th><th>สถานะ</th><th>หมายเหตุ</th>${canManage?'<th>จัดการ</th>':''}</tr>`;
+  $('#staffTable tbody').innerHTML=state.staff.map(s=>`<tr><td>${escapeHtml(s.staffId)}</td><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.role)}</td><td>${escapeHtml(s.position)}</td><td>${escapeHtml(s.shiftDefault)}</td><td>${escapeHtml(s.active)}</td><td>${escapeHtml(s.phoneOrNote)}</td>${canManage?`<td><button class="btn sm" data-action="edit-staff" data-id="${escapeHtml(s.staffId)}">แก้ไข</button> <button class="btn sm danger" data-action="delete-staff" data-id="${escapeHtml(s.staffId)}">ลบ</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${canManage?8:7}" class="center" style="padding:28px;color:var(--muted)">ยังไม่มีรายชื่อ${canManage?' — กด “เพิ่มรายชื่อ”':''}</td></tr>`;
+}
+function openStaff(id=''){
+  if(!requireLogin())return;['sId','sName','sPosition','sNote'].forEach(x=>$('#'+x).value='');$('#sRole').value='พยาบาล';$('#sShift').value='รวมวัน';$('#sActive').value='ใช้งาน';
+  if(id){const s=state.staff.find(x=>x.staffId===id);if(!s)return;$('#sId').value=s.staffId;$('#sName').value=s.name;$('#sRole').value=s.role||'พยาบาล';$('#sPosition').value=s.position;$('#sShift').value=s.shiftDefault||'รวมวัน';$('#sActive').value=s.active||'ใช้งาน';$('#sNote').value=s.phoneOrNote}
+  openModal('staffModal')
+}
+window.editStaff=id=>openStaff(id);
+async function saveStaff(){
+  const staff={staffId:$('#sId').value,name:$('#sName').value.trim(),role:$('#sRole').value,position:$('#sPosition').value,shiftDefault:$('#sShift').value,active:$('#sActive').value,phoneOrNote:$('#sNote').value};
+  if(!staff.name){toast('กรุณากรอกชื่อ','err');return}
+  try{const r=await apiPost({action:'saveStaff',token:state.token,staff});if(!r.ok)throw new Error(r.error);closeModal('staffModal');toast('บันทึกรายชื่อแล้ว');await loadStaff()}catch(e){toast(e.message,'err')}
+}
+async function deleteStaff(id){if(!confirm('ยืนยันลบรายชื่อนี้?'))return;try{const r=await apiPost({action:'deleteStaff',token:state.token,staffId:id});if(!r.ok)throw new Error(r.error);toast('ลบรายชื่อแล้ว');await loadStaff()}catch(e){toast(e.message,'err')}}
+window.deleteStaff=deleteStaff;
+
+async function loadAudit(){
+  if(!isAdmin())return;
+  try{const r=await apiPost({action:'getAudit',token:state.token,limit:200});if(!r.ok)throw new Error(r.error);state.audit=r.audit||[];$('#auditTable tbody').innerHTML=state.audit.map(a=>`<tr><td>${escapeHtml(a.timestamp)}</td><td>${escapeHtml(a.username)}</td><td>${escapeHtml(a.action)}</td><td>${escapeHtml(a.entity)}</td><td>${escapeHtml(a.entityId)}</td><td>${a.success?'✓':'✕'}</td><td>${escapeHtml(a.detail)}</td><td>${escapeHtml(a.client)}</td></tr>`).join('')||'<tr><td colspan="8" class="center" style="padding:24px">ยังไม่มี Log</td></tr>'}catch(e){if(/SESSION_EXPIRED|AUTH_REQUIRED/.test(e.message))forceLogout();else toast(e.message,'err')}
+}
+function renderSystemInfo(){
+  const s=state.settings||{};
+  $('#systemInfo').innerHTML=[
+    ['◉','โหมดข้อมูล',hasGas()?'Google Sheets / GAS Live':'Demo จากข้อมูลในไฟล์ที่แนบ'],
+    ['↻','Auto Refresh',(s.AUTO_REFRESH_SEC||CONFIG.AUTO_REFRESH_SEC)+' วินาที'],
+    ['▦','จำนวนรายการ',state.raw.length+' รายการ'],
+    ['⚙','เกณฑ์วิกฤต','มากกว่า '+(s.HIGH_MAX||120)+'%']
+  ].map(x=>`<div class="insight"><div class="badge">${x[0]}</div><div><b>${x[1]}</b><span>${x[2]}</span></div></div>`).join('')
+}
+async function testConnection(){try{const r=await apiGet('ping');if(!r.ok)throw new Error(r.error);toast('เชื่อมต่อสำเร็จ: '+(r.spreadsheet||r.service));setConnection(hasGas(),hasGas()?'Live Google Sheets':'Demo')}catch(e){toast(e.message,'err')}}
+
+function forceLogout(){clearAuthState();updateAuthUI();showSection('dashboard');loadData(false);toast('Session หมดอายุ กรุณาเข้าสู่ระบบใหม่','err')}
+
+function exportCsv(){
+  const headers=['Date','Shift','TotalPatients','Red','Pink','Yellow','Green','White','Black','RN_Count','EMS_Count','Aide_Count','Porter_Count','RN_Workload','EMS_Workload','Aide_Workload','Porter_Workload','Overall_Workload','Status','Note'];
+  const rows=state.filtered.map(r=>[r.date,r.shift,r.totalPatients,r.red,r.pink,r.yellow,r.green,r.white,r.black,r.rnCount,r.emsCount,r.aideCount,r.porterCount,r.rnWorkload,r.emsWorkload,r.aideWorkload,r.porterWorkload,r.overallWorkload,r.workloadStatus,r.note]);
+  const esc=v=>`"${String(v??'').replace(/"/g,'""')}"`;const csv='\uFEFF'+[headers,...rows].map(row=>row.map(esc).join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='ER_Workload_'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(u)
+}
+
+$('#refreshBtn').addEventListener('click',()=>loadData(true));
+$('#quickAddRecord').addEventListener('click',()=>openRecord());
+$('#authBtn').addEventListener('click',()=>state.token?logout():openLogin());
+$('#loginSubmit').addEventListener('click',login);
+$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+$('#applyFilters').addEventListener('click',()=>applyFilters(true));
+$('#tableSearch').addEventListener('input',renderDailyTable);
+$('#dailyDatePicker').addEventListener('change',e=>setDailyDate(e.target.value));
+$('#previousDay').addEventListener('click',()=>setDailyDate(shiftIsoDate(state.dailyDate||$('#dailyDatePicker').value||isoDateInTimezone(),-1)));
+$('#nextDay').addEventListener('click',()=>setDailyDate(shiftIsoDate(state.dailyDate||$('#dailyDatePicker').value||isoDateInTimezone(),1)));
+$('#todayDay').addEventListener('click',()=>setDailyDate(isoDateInTimezone()));
+$('#allDays').addEventListener('click',()=>setDailyDate(''));
+$('#exportCsv').addEventListener('click',exportCsv);
+$('#addRecordBtn').addEventListener('click',()=>openRecord());
+$('#rDateToday').addEventListener('click',()=>{$('#rDate').value=isoDateInTimezone()});
+$('#saveRecordBtn').addEventListener('click',saveRecord);
+$('#addStaffBtn').addEventListener('click',()=>openStaff());
+$('#saveStaffBtn').addEventListener('click',saveStaff);
+$('#reloadAudit').addEventListener('click',loadAudit);
+$('#testConnection').addEventListener('click',testConnection);
+$('#dailyTable tbody').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-action]');if(!btn)return;
+  if(btn.dataset.action==='edit-record')openRecord(btn.dataset.id);
+  if(btn.dataset.action==='login-edit')openRecord(btn.dataset.id);
+  if(btn.dataset.action==='delete-record')deleteRecord(btn.dataset.id);
+});
+$('#staffTable tbody').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-action]');if(!btn)return;
+  if(btn.dataset.action==='edit-staff')openStaff(btn.dataset.id);
+  if(btn.dataset.action==='delete-staff')deleteStaff(btn.dataset.id);
+});
+$$('.modalback').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')}));
+
+async function initialize(){
+  chartDefaults();
+  if(state.token&&hasGas()){
+    try{
+      const r=await apiPost({action:'session',token:state.token});
+      if(!r.ok)throw new Error(r.error||'SESSION_EXPIRED');
+      state.user=r.user;state.authVerified=true;sessionStorage.setItem('er_user',JSON.stringify(r.user));
+    }catch(_){clearAuthState()}
+  }else if(state.token){clearAuthState()}
+  updateAuthUI();showSection('dashboard');await loadData(false);
+  setInterval(()=>{if(document.visibilityState==='visible')loadData(false)},Math.max(30,Number(state.settings.AUTO_REFRESH_SEC||CONFIG.AUTO_REFRESH_SEC))*1000);
+}
+initialize();
+</script>
+</body>
+</html>
